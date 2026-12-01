@@ -85,6 +85,13 @@ it is (`GET /api/hub/info`, kept 10 minutes):
 | Admin panel (`arshanemi-admin-pannels`) | 404 — no such route | **Coins** — a month at a time, as below |
 | Free tools dashboard (`testing-pannels/arshanemi-tools-dashboard`, e.g. freelax.in) | `{ billing: 'free' }` | **Free** — Add just saves the entry on the user's list, Remove takes it off. No coins, no months, no renewals, never Expired. |
 
+**No login on the free hub (for now)** (`lib/research/guest.js`). While
+entries are free, nobody has to log in: everyone except the master admin is
+one shared user, `GUEST_USER_ID` (default `freelax_1`), so they all see and
+change the same My Entries list (`research/users/freelax_1`). The master
+admin still logs in for New Search. `GUEST_USER_ID=off` → login required
+again, each user with their own list. On the paid hub login is always needed.
+
 Always free without asking: `NEXT_PUBLIC_IS_PAID=false`, or no hub at all
 (`NEXT_PUBLIC_IS_CONNECT=false`). A hub that doesn't answer keeps the last
 answer (none yet → coins; the dashboard's own `/api/wallet/deduct` lets any
