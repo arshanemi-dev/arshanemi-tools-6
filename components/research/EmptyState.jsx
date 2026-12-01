@@ -47,7 +47,9 @@ export default function EmptyState({ signedIn, isAdmin = false, cost }) {
       {!isAdmin && (
         <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border border-divider bg-background px-4 py-3 text-sm text-muted">
           <Coins size={16} className="text-accent" />
-          <span>Each entry is paid <strong className="text-foreground">a month at a time</strong>{price ? <> — <strong className="text-foreground">{fmtInt(price)} coins</strong> per entry / month</> : ' in coins'}, renewing by itself from your wallet · filters and downloads are included.</span>
+          {cost?.free
+            ? <span>Entries are <strong className="text-foreground">free</strong> — add the categories you want to your list and they stay there · filters and downloads are included.</span>
+            : <span>Each entry is paid <strong className="text-foreground">a month at a time</strong>{price ? <> — <strong className="text-foreground">{fmtInt(price)} coins</strong> per entry / month</> : ' in coins'}, renewing by itself from your wallet · filters and downloads are included.</span>}
           {!signedIn && (
             <button type="button" onClick={redirectToLogin} className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-white hover:bg-accent-hover">
               <LogIn size={14} /> Log in

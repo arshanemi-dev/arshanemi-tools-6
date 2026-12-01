@@ -7,17 +7,21 @@ import { addMonth, dueForRenewal, isPaid, paidPlan, planStatus, unpaid } from '.
 
 // Monthly entry plans, end to end, against a fake hub wallet: the hub's
 // /api/wallet/deduct is answered here (5000 coins per entry-month, its
-// idempotency keys honoured), so the real charging code runs.
+// idempotency keys honoured), so the real charging code runs. The fake hub
+// is the admin panel: it has no /api/hub/info (404), so it uses coins
+// (lib/research/hubMode.js — the free dashboard is tests/freehub.test.mjs).
 process.chdir(mkdtempSync(path.join(tmpdir(), 'pr-billing-')));
 process.env.JWT_SECRET = 'test-secret';
 process.env.TOOLS_NAME = 'billing-test';
 process.env.NEXT_PUBLIC_IS_PAID = 'true';
+process.env.NEXT_PUBLIC_IS_CONNECT = 'true';
 process.env.NEXT_PUBLIC_ADMIN_API_URL = 'http://hub.test';
 delete process.env.BLOB_READ_WRITE_TOKEN;
 
 const PRICE = 5000;
 const hub = { coins: 0, keys: new Map(), calls: [] };
 globalThis.fetch = async (url, init = {}) => {
+  if (url === 'http://hub.test/api/hub/info') return new Response('<h1>404</h1>', { status: 404, headers: { 'content-type': 'text/html' } });
   assert.equal(url, 'http://hub.test/api/wallet/deduct');
   const body = JSON.parse(init.body);
   hub.calls.push(body);

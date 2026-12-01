@@ -15,6 +15,8 @@ export const runtime = 'nodejs'
 //   → 200 { myEntries, added, charged: { coins, entries, remainingCoins } }
 //   → 402 { status: 'blocked', reason, data } — BillingGateModal's shape
 //     (not enough coins, coins expired, tool not granted, …)
+//   On the free hub (lib/research/hubMode.js) nothing is charged: the
+//   entries are just saved (charged.coins = 0).
 // POST { remove: [entryId] } — take entries off the list: they stop renewing
 //   (the month already paid isn't refunded). → { myEntries, removed }
 // The list itself comes with GET /api/research/entries.

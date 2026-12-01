@@ -13,7 +13,9 @@ import { Skeleton } from './LoadingPanel';
 import EntryBillingModals, { coinsText, longDay } from './EntryBillingModals';
 
 // Product Categories (/product-research/my-entries) — login required; every
-// user's own list, paid a month at a time per entry (data/billing.js):
+// user's own list. On the free hub (lib/research/hubMode.js) Add and Remove
+// just save the list — no coins. On the paid hub, a month at a time per
+// entry (data/billing.js):
 //   Add      a month is charged (confirm window → "Coins used" window); it
 //            renews by itself every month
 //   Remove   stops the renewals — the month already paid isn't refunded
@@ -41,6 +43,7 @@ export default function MyEntriesPage({ signedIn }) {
 
   const planText = (r) => {
     if (m.isAdmin) return 'Free (master admin)';
+    if (m.free) return r.saved ? 'Saved on my list' : 'Not added';
     if (r.status === 'active') return `Paid till ${longDay(r.paidUntil)}${r.autoRenew ? ' · renews' : ' · not renewing'}`;
     if (r.status === 'expired') return `Expired ${longDay(r.paidUntil)}`;
     return 'Not added';
@@ -64,7 +67,7 @@ export default function MyEntriesPage({ signedIn }) {
       <div className="mx-auto flex w-full max-w-md flex-col items-center gap-3 rounded-2xl border border-divider bg-background p-6 text-center">
         <Layers size={24} className="text-accent" />
         <h1 className="text-lg font-semibold text-foreground">Log in to add your entries</h1>
-        <p className="text-sm text-muted">Product Research needs an account — each entry is paid a month at a time from your coins.</p>
+        <p className="text-sm text-muted">Product Research needs an account — {m.free ? 'adding entries is free.' : 'each entry is paid a month at a time from your coins.'}</p>
         <button type="button" onClick={redirectToLogin} className="inline-flex items-center gap-1.5 rounded-full bg-accent px-5 py-2 text-sm font-semibold text-white hover:bg-accent-hover">
           <LogIn size={15} /> Log in
         </button>
@@ -87,9 +90,11 @@ export default function MyEntriesPage({ signedIn }) {
           <Coins size={13} className="text-accent" />
           {m.isAdmin
             ? 'Free for you (master admin).'
-            : m.price
-              ? <><strong className="text-foreground">{coinsText(m.price)}</strong> per entry / month — charged when you add it, then renewed every month from your wallet. Remove it to stop; months already paid aren’t refunded.</>
-              : 'Entries are free right now.'}
+            : m.free
+              ? <><strong className="text-foreground">Free</strong> — add the categories you want. They stay on your list until you remove them: no coins, no monthly renewals.</>
+              : m.price
+                ? <><strong className="text-foreground">{coinsText(m.price)}</strong> per entry / month — charged when you add it, then renewed every month from your wallet. Remove it to stop; months already paid aren’t refunded.</>
+                : 'Entries are free right now.'}
           {expiredCount > 0 && <span className="font-semibold text-[color:var(--move-down)]">· {expiredCount} expired — renew to see {expiredCount === 1 ? 'it' : 'them'} again</span>}
         </p>
 

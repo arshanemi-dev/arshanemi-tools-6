@@ -4,8 +4,9 @@ import { adminOnly, isAdmin, signedIn } from '@/lib/research/access'
 import { makeEntry, readEntries, readUserDoc, updateEntries } from '@/lib/research/entries'
 import { entryStats, storageSummary } from '@/lib/research/cleanup'
 import { addCategory, readCategories } from '@/lib/research/config'
-import { dueForRenewal, planStatus } from '@/lib/research/plans'
+import { dueForRenewal, entryStatus } from '@/lib/research/plans'
 import { coinsPerMonth } from '@/lib/research/price'
+import { isFreeHub } from '@/lib/research/hubMode'
 import { targetOf } from '@/data/entrySettings'
 
 export const runtime = 'nodejs'
@@ -13,13 +14,16 @@ export const runtime = 'nodejs'
 // GET → every entry, for any signed-in user (login is required):
 //   { entries: [{ id, name, platform, category, kind, targetProducts,
 //     saved, status, paidUntil, autoRenew, locked }], myEntries, due,
-//     coinsPerMonth, isAdmin }
+//     coinsPerMonth, free, isAdmin }
 //   saved     on this user's My Entries list (myEntries = those ids, in order)
 //   status    'active' (its month is paid) · 'expired' · 'none' (never paid)
+//             — on the free hub: 'active' when saved, else 'none'
 //   locked    its data can't be seen now (status isn't active)
 //   due       saved entries whose month ran out and that renew themselves —
 //             the page renews them (POST /api/research/my-entries/renew)
 //   coinsPerMonth  the live price of one entry for one month (0 = free)
+//   free      the free hub (lib/research/hubMode.js): no coins, no months —
+//             saving an entry is all it takes
 // A read never charges. The master admin sees every entry unlocked, free,
 // and also gets each entry's link, its two numbers and stats (products,
 // days, lastRead, lastError, lastRun), the storage summary and the category
@@ -32,23 +36,26 @@ export async function GET(req) {
   const doc = await readUserDoc(payload.userId)
   const myEntries = doc.myEntries.filter((id) => ids.has(id))
   const now = Date.now()
+  const free = await isFreeHub()
   if (isAdmin(payload)) {
     const [withStats, storage, categories] = await Promise.all([entryStats(entries), storageSummary(), readCategories()])
     return NextResponse.json({
       entries: withStats.map((e) => ({ ...e, saved: myEntries.includes(e.id), status: 'active', paidUntil: null, autoRenew: false, locked: false })),
-      myEntries, due: [], coinsPerMonth: 0, isAdmin: true, storage, categories,
+      myEntries, due: [], coinsPerMonth: 0, free, isAdmin: true, storage, categories,
     })
   }
   return NextResponse.json({
     entries: entries.map((e) => {
       const { id, name, platform, category, kind, createdAt } = e
-      const plan = doc.plans[id]
-      const status = planStatus(plan, now)
-      return { id, name, platform, category, kind, targetProducts: kind === 'import' ? null : targetOf(e), createdAt, saved: myEntries.includes(id), status, paidUntil: plan?.paidUntil || null, autoRenew: !!plan?.autoRenew, locked: status !== 'active' }
+      const plan = free ? null : doc.plans[id]
+      const saved = myEntries.includes(id)
+      const status = entryStatus(plan, { free, saved }, now)
+      return { id, name, platform, category, kind, targetProducts: kind === 'import' ? null : targetOf(e), createdAt, saved, status, paidUntil: plan?.paidUntil || null, autoRenew: !!plan?.autoRenew, locked: status !== 'active' }
     }),
     myEntries,
-    due: dueForRenewal({ ...doc, myEntries }, now),
-    coinsPerMonth: await coinsPerMonth(req),
+    due: free ? [] : dueForRenewal({ ...doc, myEntries }, now),
+    coinsPerMonth: free ? 0 : await coinsPerMonth(req),
+    free,
     isAdmin: false,
   })
 }

@@ -109,7 +109,9 @@ function RenewCard({ r, info }) {
         {entry.category}
       </div>
       <p className="text-sm text-muted">
-        {expired ? `Its month ended on ${longDay(info.paidUntil)}.` : 'It isn’t paid for yet.'} Each entry is paid a month at a time — every product’s daily rank, price, rating, reviews and bought count, for a month, renewing by itself.
+        {r.cost?.free
+          ? 'It isn’t on your list yet. Adding it is free, and it stays there until you remove it.'
+          : <>{expired ? `Its month ended on ${longDay(info.paidUntil)}.` : 'It isn’t paid for yet.'} Each entry is paid a month at a time — every product’s daily rank, price, rating, reviews and bought count, for a month, renewing by itself.</>}
       </p>
       <button
         type="button"
@@ -130,7 +132,7 @@ function LockedStrip({ r, locked }) {
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-xl border border-divider bg-background px-3 py-2 text-xs text-muted">
       <Lock size={13} className="text-accent" />
-      <span>Expired — not in the table until renewed:</span>
+      <span>{r.cost?.free ? 'Not on your list — not in the table until added:' : 'Expired — not in the table until renewed:'}</span>
       {locked.map((l) => (
         <span key={l.entry.id} className="inline-flex items-center gap-1.5 rounded-full border border-divider-light py-0.5 pl-2.5 pr-0.5">
           <span className="font-semibold text-foreground">{l.entry.name}</span>

@@ -5,8 +5,9 @@ import { addCategory } from '@/lib/research/config'
 import { readListingUrl } from '@/data/marketplaces'
 import { deleteEntries } from '@/lib/research/cleanup'
 import { searchPayload } from '@/lib/research/service'
-import { planStatus } from '@/lib/research/plans'
+import { entryStatus } from '@/lib/research/plans'
 import { coinsPerMonth } from '@/lib/research/price'
+import { isFreeHub } from '@/lib/research/hubMode'
 
 export const runtime = 'nodejs'
 
@@ -16,22 +17,27 @@ async function findEntry(params) {
 }
 
 // GET → { search (the entry), tracks, status } — its products and daily
-// history. Only while this user's month for it is paid (the master admin
-// always); otherwise 402 { locked: true, entry, planStatus ('expired' |
-// 'none'), paidUntil, coinsPerMonth } — the page offers Renew / Add.
+// history. Only while this user's month for it is paid — on the free hub,
+// while it's on their list (the master admin always); otherwise 402
+// { locked: true, entry, planStatus ('expired' | 'none'), paidUntil,
+// coinsPerMonth, free } — the page offers Renew / Add.
 export async function GET(req, { params }) {
   const { payload, res } = await signedIn(req)
   if (res) return res
   const entry = await findEntry(params)
   if (!entry) return NextResponse.json({ error: 'Entry not found' }, { status: 404 })
-  const plans = isAdmin(payload) ? {} : (await readUserDoc(payload.userId)).plans
-  if (!canSee(payload, entry, plans)) {
+  const admin = isAdmin(payload)
+  const doc = admin ? null : await readUserDoc(payload.userId)
+  const free = admin ? false : await isFreeHub()
+  if (!canSee(payload, entry, doc, free)) {
+    const plan = free ? null : doc.plans[entry.id]
     return NextResponse.json({
       locked: true,
       entry: { id: entry.id, name: entry.name, platform: entry.platform, category: entry.category },
-      planStatus: planStatus(plans[entry.id]),
-      paidUntil: plans[entry.id]?.paidUntil || null,
-      coinsPerMonth: await coinsPerMonth(req),
+      planStatus: entryStatus(plan, { free, saved: doc.myEntries.includes(entry.id) }),
+      paidUntil: plan?.paidUntil || null,
+      coinsPerMonth: free ? 0 : await coinsPerMonth(req),
+      free,
     }, { status: 402 })
   }
   const shown = isAdmin(payload) ? entry : { ...entry, url: undefined, autoDaily: undefined, everyDays: undefined }

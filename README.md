@@ -14,7 +14,7 @@ from `tools/arshanemi-tools-5` unchanged (the admin panel is the bank).
 npm install
 cp .env.example .env   # fill in — JWT secrets must match the admin panel
 npm run dev            # http://localhost:3006/product-research
-npm test               # metrics + per-marketplace parser tests
+npm test               # metrics, parsers, billing (paid hub + free hub) tests
 ```
 
 ## Pages
@@ -76,7 +76,24 @@ Cron calls `/api/cron/refresh` daily (`vercel.json`) and reads the entries
 whose Read Every is due; opening a search that
 hasn't been read today also refreshes it (free).
 
-**Billing** (`data/billing.js`). Login is required and nothing is free —
+**Two hubs — free or coins** (`lib/research/hubMode.js`). The same app
+works with either hub at `NEXT_PUBLIC_ADMIN_API_URL`, and asks it which one
+it is (`GET /api/hub/info`, kept 10 minutes):
+
+| Hub | Answers | Entries |
+|---|---|---|
+| Admin panel (`arshanemi-admin-pannels`) | 404 — no such route | **Coins** — a month at a time, as below |
+| Free tools dashboard (`testing-pannels/arshanemi-tools-dashboard`, e.g. freelax.in) | `{ billing: 'free' }` | **Free** — Add just saves the entry on the user's list, Remove takes it off. No coins, no months, no renewals, never Expired. |
+
+Always free without asking: `NEXT_PUBLIC_IS_PAID=false`, or no hub at all
+(`NEXT_PUBLIC_IS_CONNECT=false`). A hub that doesn't answer keeps the last
+answer (none yet → coins; the dashboard's own `/api/wallet/deduct` lets any
+charge through at 0 coins, so nothing breaks there either). The pages get
+`free` with `GET /api/research/entries`, and before login from the public
+`GET /api/hub-mode`. Both hubs share the same logins and theme APIs, so the
+JWT secrets must match whichever hub is used.
+
+**Billing on the admin panel** (`data/billing.js`). Login is required and nothing is free —
 only the master admin (who adds and reads entries) is never charged. Each
 entry a user adds on My Entries is paid **a month at a time**: 1 ×
 `pr-entry-month` (5000 coins in the Tools Catalog; the windows show the live
