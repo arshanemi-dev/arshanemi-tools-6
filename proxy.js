@@ -52,7 +52,8 @@ export async function proxy(req) {
   const isAdminPath = pathname.startsWith('/api/admin')
   // The /product-research page itself is NOT login-gated (lib/authGate.js) —
   // anyone can open it; searching asks to sign in. "requires auth" here
-  // means /api/research/* (always a real 401 below) and /api/admin/*.
+  // means /api/research/* (the route itself answers — see gateApi below) and
+  // /api/admin/* (a real 401 below).
   const isResearchApi = pathname.startsWith('/api/research')
   const requiresAuth = isAdminPath || isResearchApi
 
@@ -104,6 +105,11 @@ export async function proxy(req) {
   const bearerToken = !cookieToken && bearer?.startsWith('Bearer ') ? bearer.slice(7) : null
   const token = cookieToken || bearerToken
   const isApi = pathname.startsWith('/api/')
+  // /api/research/* with no (or a bad) login still reaches its route: every
+  // one decides itself (lib/research/access.js) — needed for no-login mode
+  // on the free hub (lib/research/guest.js), where everyone is freelax_1.
+  // Admin-only research routes still answer 401 / 403 there.
+  const gateApi = isApi && !isResearchApi
 
   // No token, or (below) an invalid/expired one, on a page navigation: this
   // used to hard-redirect straight to /login — but this app has no page
@@ -117,7 +123,7 @@ export async function proxy(req) {
   // modal (an unauthenticated /api/* call still 401s immediately below,
   // same as before — that's what the modal reacts to).
   if (!token) {
-    if (isApi) {
+    if (gateApi) {
       const res = NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
       setCorsHeaders(res, origin)
       return res
@@ -142,7 +148,7 @@ export async function proxy(req) {
     setCorsHeaders(res, origin)
     return res
   } catch {
-    if (isApi) {
+    if (gateApi) {
       const res = NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
       setCorsHeaders(res, origin)
       return res
