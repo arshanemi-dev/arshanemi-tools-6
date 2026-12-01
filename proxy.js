@@ -8,7 +8,9 @@ const PUBLIC_PATHS = ['/api/auth/login']
 // lib/auth.js's COOKIE_NAME / ADMIN_COOKIE.
 const SESSION_COOKIES = ['barmeto-token', 'admin-token']
 
-const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || 'http://localhost:3001').split(',').map((o) => o.trim())
+// A browser's Origin never ends in "/", so "https://x.freelax.in/" in the
+// setting would never match — the trailing slash is dropped here.
+const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || 'http://localhost:3001').split(',').map((o) => o.trim().replace(/\/+$/, '')).filter(Boolean)
 
 function setCorsHeaders(res, origin) {
   const allowed = ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0]
